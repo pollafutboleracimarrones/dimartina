@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Di Martina Salone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Agenda tu cita de peluquería y uñas.">
+<meta property="og:title" content="Di Martina Salone"><meta property="og:description" content="Agenda tu cita de peluquería y uñas."><meta property="og:image" content="icono.png">
+<link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png">
+<style>body{margin:0;height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#fff;color:#76604f;font:16px/1.4 Helvetica,Arial,sans-serif;text-align:center}img{width:190px}button{border:0;border-radius:11px;background:#7f523e;color:#fff;font:600 16px Helvetica,Arial,sans-serif;padding:13px 22px}</style>
+</head><body><img src="icono.png" alt="Di Martina Salone"><p id="m">Abriendo…</p>
+<script>
+/* Lo único que se cambia aquí: el link de la app, el que termina en /exec */
+var APP = 'https://script.google.com/macros/s/AKfycbzDyqsIDCHkxhDAkwPEqdmuP2Pm4myWWDLYMsDyonl5-wpN9nYtleNByYywawuiOXUwXw/exec';
+
+(function () {
+  var cliente = /[?&]p=reservar/.test(location.search), modo = cliente ? 'reserva' : 'pagina', K = 'dimartina_' + modo;
+  function pide(m, t) {
+    return fetch(APP, { method: 'POST', body: JSON.stringify({ m: m, t: t }) })
+      .then(function (r) { if (!r.ok) throw new Error('red'); return r.text(); })
+      .then(function (x) { JSON.parse(x); return x; });
+  }
+  function llama(m, o) { return function (t) { pide(m, t).then(function (x) { o.s && o.s(x); }, function (e) { o.f && o.f(e); }); }; }
+  window.google = { script: { get run() {
+    var o = { withSuccessHandler: function (f) { o.s = f; return o; }, withFailureHandler: function (f) { o.f = f; return o; } };
+    o.api = llama('api', o); o.reservas = llama('reservas', o); return o;
+  } } };
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.instalarApp = e; });
+
+  // La app del equipo se instala con manifest; la página de clientes solo lleva el icono.
+  var cab = '<link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="theme-color" content="#ffffff">' +
+    (cliente ? '' : '<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Di Martina"><meta name="apple-mobile-web-app-capable" content="yes">');
+  function abre(html) { document.open(); document.write(html.replace('</title>', '</title>' + cab)); document.close(); }
+  function falla(t) { document.getElementById('m').innerHTML = t + '<br><br><button onclick="location.reload()">Intentar de nuevo</button>'; }
+
+  var g = null;
+  try { g = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+  if (APP.indexOf('https://') !== 0) return falla('Falta pegar el link de la app en index.html.');
+  if (g && g.html) abre(g.html);
+  pide('pagina', modo).then(function (x) {
+    var r = JSON.parse(x);
+    if (!r.html) throw new Error('vacio');
+    try { localStorage.setItem(K, x); } catch (e) {}
+    if (!g) return abre(r.html);
+    // Hay versión nueva: se aplica ya si nadie está escribiendo; si no, la próxima vez que se abra.
+    var a = document.activeElement, ocupado = document.querySelector('dialog[open]') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.querySelector('[aria-pressed=true][data-s]');
+    if (r.version !== g.version && !ocupado) location.reload();
+  }).catch(function () { if (!g) falla('No pudimos abrir la app. Revisa tu conexión.'); });
+})();
+</script></body></html>
